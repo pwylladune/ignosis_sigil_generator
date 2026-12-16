@@ -117,15 +117,17 @@ class CyberChaosEngine {
 
   /// Finds the first chaotic parameter set in the hash chain of the intent.
   /// Memoised by the normalised intent: changing folds or skins reuses it.
-  static (CliffordParams, int) seed(IntentKernel kernel) {
-    final hit = _seeds[kernel.normalized];
+  /// [variant] 0 is the intent's own seal; 1, 2, … are its re-rolls.
+  static (CliffordParams, int) seed(IntentKernel kernel, {int variant = 0}) {
+    final key = variantText(kernel.normalized, variant);
+    final hit = _seeds[key];
     if (hit != null) return hit;
     if (_seeds.length > 64) _seeds.clear();
-    return _seeds[kernel.normalized] = _searchSeed(kernel);
+    return _seeds[key] = _searchSeed(key);
   }
 
-  static (CliffordParams, int) _searchSeed(IntentKernel kernel) {
-    var digest = sha256.convert(utf8.encode(kernel.normalized)).bytes;
+  static (CliffordParams, int) _searchSeed(String text) {
+    var digest = sha256.convert(utf8.encode(text)).bytes;
     for (var attempt = 1; attempt <= 64; attempt++) {
       final p = CliffordParams.fromDigest(digest);
       if (p.isChaotic) return (p, attempt);
@@ -134,11 +136,11 @@ class CyberChaosEngine {
     return (CliffordParams.fallback, 65);
   }
 
-  ChaosSigil build(IntentKernel kernel, Size size, {int symmetryFolds = 1}) {
+  ChaosSigil build(IntentKernel kernel, Size size, {int symmetryFolds = 1, int variant = 0}) {
     if (kernel.isEmpty) {
       return ChaosSigil(params: CliffordParams.fallback, points: Float32List(0), geometry: SigilGeometry.empty, attempts: 0);
     }
-    final (p, attempts) = seed(kernel);
+    final (p, attempts) = seed(kernel, variant: variant);
     final raw = Float64List(pointCount * 2);
     var x = 0.1, y = 0.1;
     for (var i = 0; i < 200; i++) {

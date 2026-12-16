@@ -92,3 +92,8 @@ class IntentKernel {
   bool get isEmpty => reducedConsonants.isEmpty;
   int get length => reducedConsonants.length;
 }
+
+/// The text a hash-seeded engine digests for [variant] of [text]. Variant 0 is
+/// [text] itself, so every intent keeps its own seal; a re-roll appends a
+/// marker that no reduced intent can contain (reduction keeps letters only).
+String variantText(String text, int variant) => variant <= 0 ? text : '$text#$variant';

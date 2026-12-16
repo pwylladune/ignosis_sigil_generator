@@ -27,8 +27,9 @@ class ChladniMode {
   ];
 
   /// Derives the mode deterministically from the reduced intent.
-  factory ChladniMode.fromKernel(IntentKernel kernel) {
-    final d = sha256.convert(utf8.encode('chladni:${kernel.reducedConsonants}')).bytes;
+  /// [variant] 0 is the intent's own mode; 1, 2, … are its re-rolls.
+  factory ChladniMode.fromKernel(IntentKernel kernel, {int variant = 0}) {
+    final d = sha256.convert(utf8.encode('chladni:${variantText(kernel.reducedConsonants, variant)}')).bytes;
     final (n, m) = pairs[((d[0] << 8) | d[1]) % pairs.length];
     return ChladniMode(n, m, d[2].isEven ? -1 : 1);
   }
@@ -126,13 +127,13 @@ class ChladniSigil {
 /// Solves a square free-plate Chladni mode chosen by the intent and extracts its
 /// nodal set (cached; sand physics lives in the scene).
 class ChladniEngine {
-  ChladniSigil build(IntentKernel kernel, Size size) {
+  ChladniSigil build(IntentKernel kernel, Size size, {int variant = 0}) {
     final side = math.min(size.width, size.height) * 0.6;
     final plate = Rect.fromCenter(center: size.center(Offset.zero), width: side, height: side);
     if (kernel.isEmpty) {
       return ChladniSigil(mode: const ChladniMode(1, 3, -1), plate: plate, segments: const [], geometry: SigilGeometry.empty);
     }
-    final mode = ChladniMode.fromKernel(kernel);
+    final mode = ChladniMode.fromKernel(kernel, variant: variant);
     final segments = marchingSquares(mode.value);
     final sigil = ChladniSigil(mode: mode, plate: plate, segments: segments, geometry: SigilGeometry.empty);
     final ink = Path();

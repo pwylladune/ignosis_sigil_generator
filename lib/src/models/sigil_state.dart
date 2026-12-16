@@ -21,7 +21,7 @@ enum SigilSystem {
         'letter by letter, until the maze of your intention is set. Ready to be burned.',
   ),
   spare(
-    'Monogram (after Spare)',
+    'Monogram (after Spare & Carroll)',
     SystemGroup.letters,
     'Strikes repeated letters and fuses the rest into one glyph.',
     'Letters merged into one glyph as in Spare (1913); the radial symmetry is IGNOSIS’s own',
@@ -75,6 +75,11 @@ enum SigilSystem {
   /// The line shown under the system chips: the ritual, in the owner's words.
   final String ritual;
   const SigilSystem(this.title, this.group, this.howTo, this.description, this.ritual);
+
+  /// Systems seeded by a hash of the intent, which can be re-rolled to another
+  /// equally deterministic seal. The traditional constructions (Monogram,
+  /// Kamea, Rose, Circumlocution) have one form per intent and are not.
+  bool get rerolls => this == cyberChaos || this == chladni || this == infinite;
 }
 
 /// Symmetry group applied to the fundamental domain of a glyph.

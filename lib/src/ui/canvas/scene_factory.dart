@@ -38,20 +38,20 @@ SigilScene buildScene(SigilSpec spec, Size size, double startTime, {SigilScene? 
       final sigil = _kameaCache.putIfAbsent(key, () => KameaEngine().build(spec.kernel, spec.kameaType, size));
       return KameaScene(sigil, startTime: startTime);
     case SigilSystem.chladni:
-      final sigil = _chladniCache.putIfAbsent(key, () => ChladniEngine().build(spec.kernel, size));
+      final sigil = _chladniCache.putIfAbsent(key, () => ChladniEngine().build(spec.kernel, size, variant: spec.variant));
       return ChladniScene(sigil, startTime: startTime, previous: previous is ChladniScene ? previous : null);
     case SigilSystem.roseCross:
       final sigil = _roseCache.putIfAbsent(key, () => RoseCrossEngine().build(spec.kernel, size));
       return RoseScene(spec.kernel, size, sigil, startTime: startTime);
     case SigilSystem.cyberChaos:
-      final sigil = _chaosCache.putIfAbsent(key, () => CyberChaosEngine().build(spec.kernel, size, symmetryFolds: spec.symmetryFolds));
+      final sigil = _chaosCache.putIfAbsent(key, () => CyberChaosEngine().build(spec.kernel, size, symmetryFolds: spec.symmetryFolds, variant: spec.variant));
       return ChaosScene(sigil, startTime: startTime);
     case SigilSystem.ringCipher:
       final sigil = _ringCache.putIfAbsent(key, () => RingCipherEngine().build(spec.kernel, size));
       return RingCipherScene(sigil, startTime: startTime);
     case SigilSystem.infinite:
       final sigil = _infiniteCache.putIfAbsent(
-          key, () => InfiniteEngine().build(spec.kernel, size, view: spec.view, inverted: spec.inverted));
+          key, () => InfiniteEngine().build(spec.kernel, size, view: spec.view, inverted: spec.inverted, variant: spec.variant));
       return InfiniteScene(sigil, startTime: startTime);
     case SigilSystem.spare:
       final sigil = _spareCache.putIfAbsent(

@@ -87,7 +87,7 @@ class PaySchemaModal extends StatelessWidget {
                       badge: 'Free',
                       children: [
                         for (final b in const [
-                          'All seven systems: Circumlocution, Monogram (after Spare), Planetary Kamea, Golden Dawn Rose, Cymatic Resonance, '
+                          'All seven systems: Circumlocution, Monogram (after Spare & Carroll), Planetary Kamea, Golden Dawn Rose, Cymatic Resonance, '
                               'Cyber Chaos and The Infinite.',
                           'The default Vellum & Ink skin.',
                           'Gnosis breathing and the ritual burn.',

@@ -68,6 +68,10 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
 
   /// The Infinite: drawn by the inverse map, and the zoomed window (null = whole set).
   bool _infiniteInverted = false;
+
+  /// The re-roll shown for a hash-seeded system: 0 is the intent's own seal.
+  /// A new intent or system starts again from 0.
+  int _variant = 0;
   InfiniteView? _infiniteView;
   IntentKernel _kernel = IntentKernel.fromText('');
 
@@ -155,6 +159,7 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
     setState(() {
       // A new intent is a new set: its old window means nothing.
       _infiniteView = null;
+      _variant = 0;
       _state = _state.copyWith(rawIntent: value, isIncinerated: false);
       _kernel = IntentKernel.fromText(value, stripVowels: _state.stripVowels);
     });
@@ -248,7 +253,7 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
 
   /// The Infinite's map and zoom, e.g. "z² + c, c = −0.4321 − 0.5631i · ×8".
   String get _infiniteLabel {
-    final c = JuliaParams.fromKernel(_kernel);
+    final c = JuliaParams.fromKernel(_kernel, variant: _variant);
     final view = _infiniteView;
     final zoom = view == null ? '' : ' · ×${_formatZoom(view.magnificationFrom(c.home))}';
     return 'z² + c, ${c.toString()}$zoom';
@@ -269,6 +274,7 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
         symmetryGroup: _state.symmetryGroup,
         inverted: _isInfinite && _infiniteInverted,
         view: _isInfinite ? _infiniteView : null,
+        variant: _state.system.rerolls ? _variant : 0,
       );
 
   void _triggerLocalBurn() {
@@ -516,6 +522,27 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
         ));
       default:
         return const SizedBox.shrink();
+    }
+
+    // Same intent, same seal; a re-roll is another seal, just as fixed.
+    if (_state.system.rerolls && !_kernel.isEmpty) {
+      chips.add(const SizedBox(width: 8));
+      chips.add(chip(
+        _variant == 0 ? 'RE-ROLL' : 'RE-ROLL · ${_variant + 1}',
+        false,
+        () => setState(() {
+          _variant++;
+          // A new set: its old window means nothing.
+          _infiniteView = null;
+        }),
+        tooltip: 'Draw another seal from the same intent. Each one is fixed: the same re-roll always gives the same seal',
+      ));
+      if (_variant > 0) {
+        chips.add(chip('ORIGINAL', false, () => setState(() {
+              _variant = 0;
+              _infiniteView = null;
+            }), tooltip: 'Back to the seal the intent gives first'));
+      }
     }
 
     return Padding(
@@ -861,7 +888,11 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
                           onSelected: _isBurning
                               ? null
                               : (val) {
-                                  if (val) setState(() => _state = _state.copyWith(system: sys));
+                                  if (!val) return;
+                                  setState(() {
+                                    _variant = 0;
+                                    _state = _state.copyWith(system: sys);
+                                  });
                                 },
                         ),
                       ),
