@@ -195,6 +195,15 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
               },
             ),
             ListTile(
+              leading: const Icon(Icons.polyline_outlined),
+              title: Text(UniversalExportService.canDownload ? 'Download seal (SVG)' : 'Share seal (SVG)'),
+              subtitle: const Text('Vector, sharp at any size'),
+              onTap: () {
+                Navigator.of(context).pop();
+                UniversalExportService.canDownload ? _downloadSigilSvg() : _shareSigilSvg();
+              },
+            ),
+            ListTile(
               leading: const Icon(Icons.print_outlined),
               title: const Text('Print burn sheet'),
               subtitle: const Text('A4 or US Letter, with the seal to cut out'),
@@ -222,14 +231,19 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
   }
 
   Future<void> _printPhysicalSheet() async {
-    final bytes = await _settledSealPng();
-    if (bytes != null) {
-      await SigilPrintService.printPhysicalBurnSheet(
-        pngBytes: bytes,
-        reducedKernel: _kernel.reducedConsonants,
-        systemTitle: _state.system.title,
-      );
-    }
+    await SigilPrintService.printPhysicalBurnSheet(
+      sealSvg: renderSettledSealSvg(_spec, _skinTheme),
+      reducedKernel: _kernel.reducedConsonants,
+      systemTitle: _state.system.title,
+    );
+  }
+
+  Future<void> _downloadSigilSvg() async {
+    await UniversalExportService.downloadSigilSvg(renderSettledSealSvg(_spec, _skinTheme), 'ignosis_sigil');
+  }
+
+  Future<void> _shareSigilSvg() async {
+    await UniversalExportService.shareSigilSvg(renderSettledSealSvg(_spec, _skinTheme), 'ignosis_sigil');
   }
 
   /// The Infinite's map and zoom, e.g. "z² + c, c = −0.4321 − 0.5631i · ×8".

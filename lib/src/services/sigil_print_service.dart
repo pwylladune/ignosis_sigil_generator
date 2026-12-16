@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:printing/printing.dart';
 
 /// Generates physical archival print sheets ready for manual practitioner combustion
@@ -9,11 +10,17 @@ class SigilPrintService {
   /// the print dialog (A4, US Letter, …). The raw intent is never printed:
   /// only the seal and the reduced kernel.
   static Future<void> printPhysicalBurnSheet({
-    required Uint8List pngBytes,
+    Uint8List? pngBytes,
+    String? sealSvg,
     required String reducedKernel,
     required String systemTitle,
   }) async {
-    final image = pw.MemoryImage(pngBytes);
+    assert(pngBytes != null || sealSvg != null, 'the sheet needs a seal');
+    // Vector when there is SVG, so the seal prints sharp at any size.
+    final image = sealSvg == null ? pw.MemoryImage(pngBytes!) : null;
+    // The seal's lettering (Kamea numbers and Σ, Hebrew petals) needs a face
+    // with Greek and Hebrew; the PDF's built-in Helvetica is Latin only.
+    final letters = sealSvg == null ? null : await sealLetteringFont();
 
     // The document is laid out for the format the print dialog reports.
     Future<Uint8List> build(PdfPageFormat format) async {
@@ -103,7 +110,10 @@ class SigilPrintService {
                     border: pw.Border.all(color: PdfColors.grey400, width: 0.8),
                   ),
                   child: pw.Center(
-                    child: pw.Image(image, width: 280, height: 280),
+                    child: (sealSvg != null
+                        ? pw.SvgImage(
+                            svg: sealSvg, width: 280, height: 280, customFontLookup: (_, __, ___) => letters)
+                        : pw.Image(image!, width: 280, height: 280)),
                   ),
                 ),
 
@@ -168,4 +178,9 @@ class SigilPrintService {
       name: 'IGNOSIS_Sigil_Print_Sheet',
     );
   }
+
+  /// The face for lettering inside the vector seal, loaded once.
+  static Future<pw.Font> sealLetteringFont() async =>
+      _letters ??= pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
+  static pw.Font? _letters;
 }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
@@ -29,6 +30,29 @@ class UniversalExportService {
   /// Saves the PNG to the browser's downloads; false where that is not possible.
   static Future<bool> downloadSigilPng(Uint8List pngBytes, String filenamePrefix) =>
       downloadPng(pngBytes, pngFilename(filenamePrefix));
+
+  /// The seal's SVG file name.
+  static String svgFilename(String prefix, [DateTime? at]) =>
+      '${prefix}_${(at ?? DateTime.now()).millisecondsSinceEpoch}.svg';
+
+  /// Saves the SVG to the browser's downloads; false where that is not possible.
+  static Future<bool> downloadSigilSvg(String svg, String filenamePrefix) =>
+      downloadPng(Uint8List.fromList(utf8.encode(svg)), svgFilename(filenamePrefix), mimeType: 'image/svg+xml');
+
+  /// Shares the SVG through the system share sheet.
+  static Future<bool> shareSigilSvg(String svg, String filenamePrefix) async {
+    try {
+      final xFile = XFile.fromData(
+        Uint8List.fromList(utf8.encode(svg)),
+        mimeType: 'image/svg+xml',
+        name: svgFilename(filenamePrefix),
+      );
+      final result = await SharePlus.instance.share(ShareParams(files: [xFile], subject: 'My Consecrated Sigil'));
+      return result.status == ShareResultStatus.success || result.status == ShareResultStatus.dismissed;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Exports and shares PNG across iOS, Android, and Web
   static Future<bool> shareSigilPng(Uint8List pngBytes, String filenamePrefix) async {

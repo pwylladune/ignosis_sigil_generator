@@ -7,9 +7,9 @@ import 'package:web/web.dart' as web;
 const bool canDownloadPng = true;
 
 /// Saves [bytes] as [filename] through a temporary download link.
-Future<bool> downloadPng(Uint8List bytes, String filename) async {
+Future<bool> downloadPng(Uint8List bytes, String filename, {String mimeType = 'image/png'}) async {
   try {
-    final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: 'image/png'));
+    final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType));
     final url = web.URL.createObjectURL(blob);
     final link = web.HTMLAnchorElement()
       ..href = url

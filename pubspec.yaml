@@ -31,5 +31,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/compendium/compendium.json
+    # Latin, Greek and Hebrew for the vector seal on the printed sheet.
+    - assets/fonts/DejaVuSans.ttf
   shaders:
     - assets/shaders/combustion.frag

@@ -4,4 +4,4 @@ import 'dart:typed_data';
 /// the share sheet (Save Image, Save to Files) instead.
 const bool canDownloadPng = false;
 
-Future<bool> downloadPng(Uint8List bytes, String filename) async => false;
+Future<bool> downloadPng(Uint8List bytes, String filename, {String mimeType = 'image/png'}) async => false;

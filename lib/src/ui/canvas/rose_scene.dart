@@ -6,6 +6,7 @@ import '../../models/intent_kernel.dart';
 import '../../motion/ductus.dart';
 import '../../motion/easing.dart';
 import 'scene.dart';
+import '../../services/svg/svg_canvas.dart';
 
 /// Astrolabe lock: the three rings counter-rotate at angular speeds in the
 /// ratio 3 : 7 : 12 while the sigil is drawn between the moving petals, and
@@ -88,6 +89,10 @@ class RoseScene extends SigilScene {
   }
 
   static void _drawGlyph(Canvas canvas, String glyph, Offset at, double fontSize, Color color) {
+    if (canvas is SvgCanvas) {
+      canvas.drawText(glyph, at, fontSize, color);
+      return;
+    }
     if (_glyphs.isEmpty) onSystemFontsChanged(_clearGlyphs);
     final key = (glyph, fontSize, color.toARGB32());
     if (!_glyphs.containsKey(key) && _glyphs.length >= 400) {
