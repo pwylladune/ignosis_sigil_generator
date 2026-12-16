@@ -57,6 +57,13 @@ export const config = {
   // purchases are accepted; on mainnet only real ones.
   googlePlayServiceAccount: process.env.GOOGLE_PLAY_SERVICE_ACCOUNT || '',
 
+  // iOS rites (StoreKit 2): the app's numeric Apple ID from App Store Connect
+  // (App Information > Apple ID), required on mainnet, where only real
+  // purchases are accepted; off mainnet only sandbox purchases are, and it may
+  // be empty. Set IOS_RITES=on to accept them at all.
+  iosRites: process.env.IOS_RITES === 'on',
+  appleAppId: parseInt(process.env.APPLE_APP_ID || '0', 10) || undefined,
+
   // In-App Purchase Verification Credentials
   appleBundleId: process.env.APPLE_BUNDLE_ID || 'net.ignosis.studio',
   googlePackageName: process.env.GOOGLE_PACKAGE_NAME || 'net.ignosis.studio',

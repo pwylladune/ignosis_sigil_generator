@@ -18,5 +18,7 @@ const String kRiteApiBase = String.fromEnvironment('IGNOSIS_RITE_API');
 
 /// The on-chain rite: a paid release burns Joules with the intent's salted
 /// commitment. On the web it is paid through Stripe Checkout, on Android
-/// through Google Play Billing; iOS comes later.
-bool get kEnableRite => kRiteApiBase != '' && (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
+/// through Google Play Billing, on iOS through the App Store (StoreKit 2).
+bool get kEnableRite =>
+    kRiteApiBase != '' &&
+    (kIsWeb || defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);

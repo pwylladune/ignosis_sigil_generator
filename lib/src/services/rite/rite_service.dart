@@ -11,9 +11,10 @@ import 'rite_commitment.dart';
 /// the Checkout session itself, so the client's word is not needed.
 const _webProductId = 'stripe-checkout';
 
-/// What the rite needs from an app store (Google Play on Android); the
-/// purchase service provides it. A package purchase stays unconsumed until its
-/// rites are all burnt: until then it is the practitioner's credit.
+/// What the rite needs from an app store (Google Play on Android, the App
+/// Store on iOS); the purchase service provides it. A package purchase stays
+/// unconsumed (on iOS: unfinished) until its rites are all burnt: until then
+/// it is the practitioner's credit.
 abstract class RiteStore implements Listenable {
   /// Rite packages paid and not yet consumed: purchase token to product ID.
   Map<String, String> get unconsumedRites;
@@ -26,6 +27,9 @@ abstract class RiteStore implements Listenable {
 
   /// Consumes a package whose rites are all burnt, so another can be bought.
   Future<void> consumeRite(String purchaseToken);
+
+  /// The backend's name for this store: 'android' or 'ios'.
+  String get platform;
 }
 
 /// A package on sale, with its price once known.
@@ -504,7 +508,7 @@ class RiteService extends ChangeNotifier {
       _setWebLeft(receipt, _credits[receipt]! - 1);
     }
     _spend = RiteSpend(
-      platform: usesStore ? 'android' : 'web',
+      platform: usesStore ? _store!.platform : 'web',
       receipt: receipt,
       productId: product,
       saltHex: hexEncode(salt),
@@ -570,8 +574,13 @@ class RiteService extends ChangeNotifier {
           // The backend will never accept this request: asking again cannot help.
           return _Outcome.refused(_kNotRecorded, ifKept: _kNotRecorded);
         case 402:
-          return _Outcome.refused('This payment could not be used (it may have been refunded).',
-              ifKept: _kNotConfirmed);
+          final revoked = body['revoked'] == true;
+          return _Outcome.refused(
+              revoked
+                  ? 'This payment was refunded, so its rites can no longer be used.'
+                  : 'This payment could not be used (it may have been refunded).',
+              ifKept: revoked ? null : _kNotConfirmed,
+              revoked: revoked);
         case 409:
           return _Outcome.refused(
               body['exhausted'] == true
@@ -617,9 +626,13 @@ class RiteService extends ChangeNotifier {
     } else {
       if (outcome.error == null && outcome.remaining != null) _storeLeft[token] = outcome.remaining!;
       // A refused purchase is left alone (the store still holds it) and its
-      // rite is given back; one with no rites left is spent: consume it.
-      if (outcome.error != null && !outcome.conflict) _storeLeft[token] = _storeLeftOf(token) + 1;
-      if (outcome.conflict || (outcome.error == null && _storeLeftOf(token) <= 0)) {
+      // rite is given back; one with no rites left is spent: consume it. So is
+      // one the store refunded: on iOS an unfinished transaction would
+      // otherwise stay a dead credit and block buying that package again.
+      if (outcome.error != null && !outcome.conflict && !outcome.revoked) {
+        _storeLeft[token] = _storeLeftOf(token) + 1;
+      }
+      if (outcome.conflict || outcome.revoked || (outcome.error == null && _storeLeftOf(token) <= 0)) {
         _spentTokens.add(token);
         unawaited(_store?.consumeRite(token));
       }
@@ -692,8 +705,9 @@ class _Outcome {
   _Outcome.burnt(this.signature, this.joules, this.explorerUrl, {this.remaining})
       : error = null,
         ifKept = null,
-        conflict = false;
-  _Outcome.refused(this.error, {this.conflict = false, this.ifKept})
+        conflict = false,
+        revoked = false;
+  _Outcome.refused(this.error, {this.conflict = false, this.ifKept, this.revoked = false})
       : signature = null,
         joules = null,
         explorerUrl = null,
@@ -712,4 +726,7 @@ class _Outcome {
 
   /// The payment has no rites left for this release.
   final bool conflict;
+
+  /// The store refunded or revoked the payment: its unused rites are gone.
+  final bool revoked;
 }
