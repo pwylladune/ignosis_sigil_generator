@@ -12,6 +12,7 @@ import { RiteLedger } from './services/riteLedger.js';
 import { RiteSweeper } from './services/riteSweeper.js';
 import { verifyRite } from './services/riteVerifier.js';
 import { StripeCreditVerifier, StripeGateway, StripeRiteGateway } from './services/stripeRite.js';
+import { AppStoreVerifier, AppleCreditVerifier, AppleVerifier } from './services/appleRite.js';
 import { GooglePlayGateway, PlayCreditVerifier, PlayGateway, PlayVoidedSync } from './services/playRite.js';
 import { parsePackPrices } from './services/ritePacks.js';
 import { createIapRouter } from './routes/iap.js';
@@ -41,6 +42,8 @@ export interface RiteDeps extends Pick<RiteRouterDeps, 'burns' | 'check' | 'stri
   /** Android payments through Google Play; null when not configured. */
   play?: { gateway: PlayGateway; ledger: RiteLedger } | null;
   voidedSync?: PlayVoidedSync | null;
+  /** iOS payments through the App Store; null when not configured. */
+  apple?: { verifier: AppleVerifier; ledger: RiteLedger } | null;
   /** The fulfilment ledger, closed on shutdown. */
   ledger?: RiteLedger | null;
 }
@@ -76,6 +79,21 @@ export function playFromConfig(): PlayGateway | null {
     return new GooglePlayGateway(config.googlePlayServiceAccount, config.googlePackageName);
   } catch (e: any) {
     console.error(`[play] Invalid GOOGLE_PLAY_SERVICE_ACCOUNT (${e.message}): Android rites off.`);
+    return null;
+  }
+}
+
+/** Apple's signature check from configuration, or null (iOS rites off). */
+export function appleFromConfig(): AppleVerifier | null {
+  if (!config.iosRites) return null;
+  try {
+    return new AppStoreVerifier({
+      bundleId: config.appleBundleId,
+      sandbox: config.solanaCluster !== 'mainnet-beta',
+      appAppleId: config.appleAppId,
+    });
+  } catch (e: any) {
+    console.error(`[apple] ${e.message}: iOS rites off.`);
     return null;
   }
 }
@@ -116,6 +134,7 @@ export function riteFromConfig(): RiteDeps {
   const burns = new RiteBurnService(chain, ledger, { joules: config.riteJoules });
   const gateway = stripeFromConfig();
   const play = playFromConfig();
+  const apple = appleFromConfig();
   return {
     burns,
     check,
@@ -124,6 +143,7 @@ export function riteFromConfig(): RiteDeps {
     sweeper: new RiteSweeper(burns, ledger),
     play: play ? { gateway: play, ledger } : null,
     voidedSync: play ? new PlayVoidedSync(play, ledger) : null,
+    apple: apple ? { verifier: apple, ledger } : null,
   };
 }
 
@@ -133,8 +153,19 @@ export interface AppDeps {
   rite?: RiteDeps;
 }
 
-/** Web purchases go to Stripe, Android to Google Play, the rest to the store validator. */
+/** iOS rite credits, from the App Store's signed transactions. */
+export function appleCreditVerifier(rite: RiteDeps): AppleCreditVerifier | null {
+  return rite.apple
+    ? new AppleCreditVerifier(rite.apple.verifier, rite.apple.ledger, {
+        bundleId: config.appleBundleId,
+        sandboxOnly: config.solanaCluster !== 'mainnet-beta',
+      })
+    : null;
+}
+
+/** Web purchases go to Stripe, Android to Google Play, iOS to the App Store, the rest to the store validator. */
 export function routingVerifier(rite: RiteDeps, stores: PurchaseVerifier): PurchaseVerifier {
+  const ios = appleCreditVerifier(rite);
   const web = rite.stripe && new StripeCreditVerifier(rite.stripe.gateway, rite.stripe.ledger);
   const android =
     rite.play &&
@@ -147,7 +178,9 @@ export function routingVerifier(rite: RiteDeps, stores: PurchaseVerifier): Purch
         ? web.verify(p.receiptData)
         : p.platform === 'android' && android
           ? android.verify(p.receiptData, p.productId)
-          : stores.verifyReceipt(p),
+          : p.platform === 'ios' && ios
+            ? ios.verify(p.receiptData)
+            : stores.verifyReceipt(p),
   };
 }
 
@@ -187,6 +220,23 @@ export function createApp(deps: AppDeps = {}) {
       timestamp: Date.now(),
       uptime: process.uptime(),
     });
+  });
+
+  // App Store Server Notifications (V2): refunds and revocations of iOS rites.
+  // Set this URL in App Store Connect (App Information > App Store Server
+  // Notifications), for production and for sandbox.
+  const apple = appleCreditVerifier(rite);
+  app.post('/api/v1/apple/notifications', async (req: Request, res: Response) => {
+    const payload = req.body?.signedPayload;
+    if (!apple) return res.status(503).json({ success: false });
+    if (typeof payload !== 'string' || payload.length > 60_000) return res.status(400).json({ success: false });
+    try {
+      return (await apple.notify(payload)) ? res.json({ success: true }) : res.status(400).json({ success: false });
+    } catch (e: any) {
+      // Apple retries: an outage or a busy ledger is answered with an error, not lost.
+      console.error(`[apple] Notification failed: ${e?.message ?? e}`);
+      return res.status(500).json({ success: false });
+    }
   });
 
   // Mount Feature Routers
@@ -252,7 +302,7 @@ if (isMainModule && process.env.NODE_ENV !== 'test') {
     console.log(`🔥 IGNOSIS RELAY SERVER LISTENING ON PORT ${config.port}`);
     console.log(`🌐 Cluster: ${config.solanaCluster} | Joule mint: ${config.jouleMintAddress || 'none'}`);
     console.log(
-      `🕯  Rites: ${rite.burns ? 'on' : 'off'} | Web payment: ${rite.stripe ? 'on' : 'off'} | Android: ${rite.play ? 'on' : 'off'}`
+      `🕯  Rites: ${rite.burns ? 'on' : 'off'} | Web payment: ${rite.stripe ? 'on' : 'off'} | Android: ${rite.play ? 'on' : 'off'} | iOS: ${rite.apple ? 'on' : 'off'}`
     );
     console.log(`======================================================\n`);
   });

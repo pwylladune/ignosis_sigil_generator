@@ -7,7 +7,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "dev": "ts-node src/server.ts",
-    "test": "tsc && node dist/test-server.js && node dist/test-rite.js && node dist/test-stripe.js && node dist/test-play.js && node dist/test-safety.js && node dist/test-burn-race.js",
+    "test": "tsc && node dist/test-server.js && node dist/test-rite.js && node dist/test-stripe.js && node dist/test-play.js && node dist/test-apple.js && node dist/test-safety.js && node dist/test-burn-race.js",
     "mint:devnet": "tsc && node dist/tools/createJouleMint.js",
     "test:devnet": "tsc && node dist/tools/devnetRite.js",
     "treasury:approve": "tsc && node dist/tools/approveRiteDelegate.js",
@@ -16,6 +16,7 @@
     "ledger:snapshot": "tsc && node dist/tools/ledgerSnapshot.js"
   },
   "dependencies": {
+    "@apple/app-store-server-library": "^3.1.0",
     "@solana/spl-token": "^0.4.8",
     "@solana/web3.js": "^1.95.3",
     "cors": "^2.8.5",

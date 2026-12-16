@@ -6,6 +6,7 @@ import '../../engines/infinite_engine.dart';
 import '../../geometry/sigil_geometry.dart';
 import '../../motion/ductus.dart';
 import '../../motion/easing.dart';
+import '../../services/svg/svg_canvas.dart';
 import 'scene.dart';
 
 /// The Infinite. Forward: the rings are written from the outside in, each
@@ -76,6 +77,10 @@ class InfiniteScene extends SigilScene {
       // Points are stored shallowest first, and each depth doubles them, so a
       // linear count over time shows the tree of roots branching out.
       _paintPoints(canvas, style, (sigil.pointCount * minimumJerk(t / _unfolding)).round());
+      return;
+    }
+    if (canvas is SvgCanvas) {
+      _paintPoints(canvas, style, sigil.pointCount);
       return;
     }
     final key = (style.ink.toARGB32(), style.px(1));

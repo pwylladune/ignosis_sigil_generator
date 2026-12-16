@@ -84,7 +84,9 @@ export function createRiteRouter(deps: RiteRouterDeps): Router {
     const purchase = await deps.verifier.verifyReceipt({ platform, receiptData, productId, transactionId });
     // The store's own record decides the product and the purchase ID, not the client.
     if (!purchase.isValid || !purchase.transactionId) {
-      return res.status(402).json({ success: false, error: 'Purchase could not be verified' });
+      return res
+        .status(402)
+        .json({ success: false, error: 'Purchase could not be verified', ...(purchase.revoked ? { revoked: true } : {}) });
     }
     const pack = ritePackByProduct(purchase.productId);
     if (!pack) return res.status(400).json({ success: false, error: 'This product is not a rite package' });

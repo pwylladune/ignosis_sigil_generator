@@ -59,18 +59,20 @@ class JuliaParams {
 
   static final _memo = <String, JuliaParams>{};
 
-  factory JuliaParams.fromKernel(IntentKernel kernel) {
-    final hit = _memo[kernel.normalized];
+  /// [variant] 0 is the intent's own set; 1, 2, … are its re-rolls.
+  factory JuliaParams.fromKernel(IntentKernel kernel, {int variant = 0}) {
+    final key = variantText(kernel.normalized, variant);
+    final hit = _memo[key];
     if (hit != null) return hit;
     if (_memo.length > 64) _memo.clear();
-    var d = sha256.convert(utf8.encode('infinite:${kernel.normalized}')).bytes;
+    var d = sha256.convert(utf8.encode('infinite:$key')).bytes;
     for (var attempt = 0; attempt < 400; attempt++) {
       final cr = -2.0 + 2.5 * ((d[0] << 8) | d[1]) / 65536;
       final ci = -1.15 + 2.3 * ((d[2] << 8) | d[3]) / 65536;
-      if (!inMainCardioid(cr, ci) && onEdge(cr, ci)) return _memo[kernel.normalized] = JuliaParams(cr, ci);
+      if (!inMainCardioid(cr, ci) && onEdge(cr, ci)) return _memo[key] = JuliaParams(cr, ci);
       d = sha256.convert(d).bytes;
     }
-    return _memo[kernel.normalized] = rabbit;
+    return _memo[key] = rabbit;
   }
 
   /// True inside the main cardioid, where z² + c has an attracting fixed
@@ -208,8 +210,8 @@ class InfiniteEngine {
   static const escapeRadius2 = 1e6;
   static const gridResolution = 320;
 
-  InfiniteSigil build(IntentKernel kernel, Size size, {InfiniteView? view, bool inverted = false}) {
-    final params = JuliaParams.fromKernel(kernel);
+  InfiniteSigil build(IntentKernel kernel, Size size, {InfiniteView? view, bool inverted = false, int variant = 0}) {
+    final params = JuliaParams.fromKernel(kernel, variant: variant);
     view ??= params.home;
     final center = size.center(Offset.zero);
     final radius = size.shortestSide * 0.44;

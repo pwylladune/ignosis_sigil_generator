@@ -4,6 +4,8 @@ import 'package:ignosis_sigil_generator/src/services/iap_service.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 GooglePlayPurchaseDetails playPurchase(String productId, PurchaseStateWrapper state, PurchaseStatus status) =>
@@ -113,4 +115,51 @@ void main() {
     // With no store in tests, buying a package cannot start.
     expect(await iap.buyRite(pack), isFalse);
   });
+
+  group('iOS (App Store)', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.iOS);
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    SK2PurchaseDetails appStorePurchase(String productId, String jws) => SK2PurchaseDetails(
+          productID: productId,
+          purchaseID: '2000000000000001',
+          verificationData: PurchaseVerificationData(localVerificationData: '{}', serverVerificationData: jws, source: 'app_store'),
+          transactionDate: '0',
+          status: PurchaseStatus.purchased,
+        )..pendingCompletePurchase = true;
+
+    test('a rite package stays unfinished (the credit) until consumed; a skin is finished at once', () async {
+      final iap = IapService.instance;
+      final store = _FakeStore();
+      iap.storeForTest = store;
+      expect(iap.platform, 'ios');
+      final pack = RevenueSchemaConfig.ritePacks[0];
+      await iap.handlePurchaseUpdates([appStorePurchase(pack.productId, 'jws-rite')]);
+      expect(iap.unconsumedRites, {'jws-rite': pack.productId});
+      expect(store.finished, isEmpty, reason: 'finishing a rite on iOS would consume it');
+      // The same transaction delivered again (newly signed at launch) is still one credit.
+      await iap.handlePurchaseUpdates([appStorePurchase(pack.productId, 'jws-rite-resigned')]);
+      expect(iap.unconsumedRites, {'jws-rite': pack.productId});
+
+      final skin = RevenueSchemaConfig.allProductIds.first;
+      await iap.handlePurchaseUpdates([appStorePurchase(skin, 'jws-skin')]);
+      expect(store.finished, ['jws-skin']);
+
+      await iap.consumeRite('jws-rite');
+      expect(store.finished, ['jws-skin', 'jws-rite']);
+      expect(iap.unconsumedRites, isEmpty);
+    });
+  });
+}
+
+/// Records which purchases were finished (iOS) or completed.
+class _FakeStore implements InAppPurchase {
+  final List<String> finished = [];
+
+  @override
+  Future<void> completePurchase(PurchaseDetails purchase) async =>
+      finished.add(purchase.verificationData.serverVerificationData);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/feature_flags.dart';
 import '../models/revenue_schema.dart';
@@ -96,6 +98,10 @@ class IapService extends ChangeNotifier implements RiteStore {
   }
 
   static bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  String get platform => _isIOS ? 'ios' : 'android';
 
   /// Connects to the store and loads cached unlocks. Safe to call more than
   /// once; call it without awaiting so a slow store never blocks startup.
@@ -129,6 +135,7 @@ class IapService extends ChangeNotifier implements RiteStore {
         unawaited(_syncOwnedPurchases());
         _lifecycle = AppLifecycleListener(onResume: () => unawaited(_syncOwnedPurchases()));
       }
+      if (_isIOS) unawaited(_syncUnfinishedRites());
     } catch (e) {
       _isAvailable = false;
       debugPrint('[IAP] Store unavailable: $e');
@@ -173,6 +180,32 @@ class IapService extends ChangeNotifier implements RiteStore {
     }
   }
 
+  /// iOS only: rite packages bought earlier and not yet finished are the
+  /// practitioner's credits; StoreKit keeps them across launches.
+  Future<void> _syncUnfinishedRites() async {
+    try {
+      final unfinished = await SK2Transaction.unfinishedTransactions();
+      final rites = [
+        for (final t in unfinished)
+          if (RevenueSchemaConfig.riteProductIds.contains(t.productId) && (t.receiptData ?? '').isNotEmpty)
+            SK2PurchaseDetails(
+              productID: t.productId,
+              purchaseID: t.id,
+              verificationData: PurchaseVerificationData(
+                localVerificationData: t.jsonRepresentation ?? '',
+                serverVerificationData: t.receiptData!,
+                source: 'app_store',
+              ),
+              transactionDate: null,
+              status: PurchaseStatus.purchased,
+            ),
+      ];
+      if (rites.isNotEmpty) await handlePurchaseUpdates(rites);
+    } catch (e) {
+      debugPrint('[IAP] Unfinished-transaction sync failed: $e');
+    }
+  }
+
   /// Starts the purchase of a skin (or the bundle) by product ID.
   Future<PurchaseStart> buy(String productId) async {
     await initialize();
@@ -211,7 +244,11 @@ class IapService extends ChangeNotifier implements RiteStore {
     final product = _products[id];
     if (product == null) return false;
     try {
-      return await iap.buyConsumable(purchaseParam: PurchaseParam(productDetails: product), autoConsume: false);
+      // On iOS a consumable is finished, not consumed: the purchase is left
+      // unfinished below, so the plain purchase call is the right one there.
+      return _isIOS
+          ? await iap.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: product))
+          : await iap.buyConsumable(purchaseParam: PurchaseParam(productDetails: product), autoConsume: false);
     } catch (e) {
       _fail(_describe(e));
       return false;
@@ -222,7 +259,19 @@ class IapService extends ChangeNotifier implements RiteStore {
   Future<void> consumeRite(String purchaseToken) async {
     final p = _rites[purchaseToken];
     final iap = _iap;
-    if (p == null || iap == null || !_isAndroid) return;
+    if (p == null || iap == null) return;
+    if (_isIOS) {
+      try {
+        // Finishing the transaction is iOS's consume: StoreKit forgets it.
+        await iap.completePurchase(p);
+        _rites.remove(purchaseToken);
+        notifyListeners();
+      } catch (e) {
+        debugPrint('[IAP] finish failed: $e');
+      }
+      return;
+    }
+    if (!_isAndroid) return;
     try {
       final result = await iap.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>().consumePurchase(p);
       if (result.responseCode == BillingResponse.ok || result.responseCode == BillingResponse.itemNotOwned) {
@@ -277,7 +326,10 @@ class IapService extends ChangeNotifier implements RiteStore {
       // A rite stays owned (unconsumed) until its burn is confirmed; the
       // acknowledgement below keeps Play from refunding it meanwhile.
       if (paid && RevenueSchemaConfig.riteProductIds.contains(p.productID)) {
-        _rites[p.verificationData.serverVerificationData] = p;
+        // StoreKit signs a transaction afresh on each delivery (purchase,
+        // launch, update); one transaction is one credit, under its first key.
+        final known = _isIOS && p.purchaseID != null && _rites.values.any((r) => r.purchaseID == p.purchaseID);
+        if (!known) _rites[p.verificationData.serverVerificationData] = p;
       }
       if (paid && RevenueSchemaConfig.allProductIds.contains(p.productID)) {
         changed |= _unlocked.add(p.productID);
@@ -287,7 +339,10 @@ class IapService extends ChangeNotifier implements RiteStore {
       // Never acknowledge a pending Android purchase: Play rejects it, and it
       // is redelivered once payment clears.
       final pendingOnPlay = p is GooglePlayPurchaseDetails && !paid && p.status != PurchaseStatus.error;
-      if (p.pendingCompletePurchase && !pendingOnPlay) {
+      // On iOS, finishing a rite is consuming it: it stays unfinished (the
+      // credit) until the rite service has burnt all its rites.
+      final riteOnAppStore = _isIOS && paid && RevenueSchemaConfig.riteProductIds.contains(p.productID);
+      if (p.pendingCompletePurchase && !pendingOnPlay && !riteOnAppStore) {
         try {
           await _iap?.completePurchase(p);
         } catch (e) {
@@ -303,6 +358,14 @@ class IapService extends ChangeNotifier implements RiteStore {
   }
 
   void _fail(String message) => setNotice(message, error: true);
+
+  /// Puts a stand-in store in place of the platform's, for tests.
+  @visibleForTesting
+  set storeForTest(InAppPurchase iap) {
+    _iap = iap;
+    _isAvailable = true;
+    _init = Future.value();
+  }
 
   /// Restores a fresh, uninitialised state between tests (the service is a
   /// singleton).

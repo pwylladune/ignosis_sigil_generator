@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../engines/ring_cipher_engine.dart';
 import '../../geometry/sigil_geometry.dart';
 import '../../motion/ductus.dart';
+import '../../services/svg/svg_canvas.dart';
 import 'scene.dart';
 
 /// Circumlocution (the Ring Cipher): the pen fills each band at constant speed from one letter's
@@ -80,6 +81,10 @@ class RingCipherScene extends SigilScene {
   static final _labels = <(String, double, int), TextPainter>{};
 
   static void _drawLabel(Canvas canvas, String text, Offset at, double size, Color color) {
+    if (canvas is SvgCanvas) {
+      canvas.drawText(text, at, size, color);
+      return;
+    }
     if (_labels.isEmpty) onSystemFontsChanged(_labels.clear);
     final tp = _labels[(text, size, color.toARGB32())] ??= TextPainter(
       text: TextSpan(text: text, style: TextStyle(fontSize: size, color: color, fontWeight: FontWeight.w500)),

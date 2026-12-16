@@ -20,6 +20,10 @@ class SigilSpec {
   /// The Infinite only: the zoomed window, or null for the whole set.
   final InfiniteView? view;
 
+  /// Hash-seeded systems only ([SigilSystem.rerolls]): 0 is the intent's own
+  /// seal, 1, 2, … its re-rolls. Every variant is as deterministic as the first.
+  final int variant;
+
   const SigilSpec({
     required this.kernel,
     required this.system,
@@ -28,6 +32,7 @@ class SigilSpec {
     required this.symmetryGroup,
     this.inverted = false,
     this.view,
+    this.variant = 0,
   });
 
   /// True when only the intent differs (typing), not the system or its options.
@@ -37,12 +42,14 @@ class SigilSpec {
       symmetryFolds == o.symmetryFolds &&
       symmetryGroup == o.symmetryGroup &&
       inverted == o.inverted &&
-      view == o.view;
+      view == o.view &&
+      variant == o.variant;
 
   /// True when only the zoom differs: the new view appears at once, not rewritten.
   bool differsOnlyInView(SigilSpec o) =>
       view != o.view &&
       system == o.system &&
+      variant == o.variant &&
       inverted == o.inverted &&
       kernel.normalized == o.kernel.normalized &&
       kernel.reducedConsonants == o.kernel.reducedConsonants;
@@ -61,5 +68,5 @@ class SigilSpec {
   @override
   int get hashCode =>
       Object.hash(kernel.normalized, kernel.reducedConsonants, system, kameaType, symmetryFolds, symmetryGroup, _extra,
-          inverted, view);
+          inverted, view, variant);
 }

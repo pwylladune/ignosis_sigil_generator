@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../engines/cyber_chaos_engine.dart';
 import '../../geometry/sigil_geometry.dart';
 import '../../motion/easing.dart';
+import '../../services/svg/svg_canvas.dart';
 import 'scene.dart';
 
 /// Accretion: the orbit is iterated into view, so the attractor condenses out
@@ -45,6 +46,10 @@ class ChaosScene extends SigilScene {
     final t = now - startTime;
     if (t < _accretion || sigil.count == 0) {
       _paintPoints(canvas, style, (sigil.count * minimumJerk(t / _accretion)).round());
+      return;
+    }
+    if (canvas is SvgCanvas) {
+      _paintPoints(canvas, style, sigil.count);
       return;
     }
     final key = (style.ink.toARGB32(), style.px(1));

@@ -5,6 +5,8 @@ export interface PurchaseVerificationResult {
   purchaseTime: number;
   environment: 'production' | 'sandbox' | 'mock';
   errorMessage?: string;
+  /** Refused for good: the store refunded or revoked it. The app may let it go. */
+  revoked?: boolean;
 }
 
 export class ReceiptValidatorService {

@@ -75,6 +75,10 @@ class FakeStore extends ChangeNotifier implements RiteStore {
   /// Consume calls are lost (as when the app closes before one lands).
   bool loseConsumes = false;
 
+  /// 'android' (Google Play) or 'ios' (the App Store).
+  @override
+  String platform = 'android';
+
   @override
   Map<String, String> get unconsumedRites => Map.of(tokens);
 
@@ -399,6 +403,34 @@ void main() {
     final s = serviceFor(FakeBackend());
     await s.load();
     expect(s.awaitingPayment, isFalse);
+    s.dispose();
+  });
+
+  test('on iOS the store purchase is sent as an App Store transaction', () async {
+    final b = FakeBackend()..on('POST /consecrate', [burnt(remaining: 6)]);
+    final store = FakeStore()..platform = 'ios';
+    final s = serviceFor(b)..attachStore(store);
+    await s.buyInStore(small);
+    await s.releaseWith(intent);
+    final body = b.bodies('/consecrate').single;
+    expect((body['platform'], body['receiptData']), ('ios', 'play-token-1'));
+    expect((s.state, s.credits), (RiteWitnessState.witnessed, 6));
+    s.dispose();
+  });
+
+  test('a refunded store purchase is let go, so it neither shows as credit nor blocks a new purchase', () async {
+    final b = FakeBackend()
+      ..on('POST /consecrate', [
+        json(402, {'success': false, 'error': 'Purchase could not be verified', 'revoked': true})
+      ]);
+    final store = FakeStore()..platform = 'ios';
+    final s = serviceFor(b)..attachStore(store);
+    await s.buyInStore(small);
+    await s.releaseWith(intent);
+    expect(s.state, RiteWitnessState.failed);
+    expect(s.notice, contains('refunded'));
+    expect(store.consumed, ['play-token-1']);
+    expect(s.credits, 0);
     s.dispose();
   });
 

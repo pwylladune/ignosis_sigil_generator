@@ -13,6 +13,7 @@ import 'infinite_scene.dart';
 import 'scene.dart';
 import 'scene_factory.dart';
 import 'sigil_spec.dart';
+import '../../services/svg/svg_canvas.dart';
 
 /// Requests a burn from outside the canvas.
 class SigilBurnController extends ChangeNotifier {
@@ -461,3 +462,14 @@ Future<ui.Image> renderSettledSeal(SigilSpec spec, SigilSkinTheme skin, {int pix
   paintPlate(canvas, size, skin: skin, scene: scene, now: 0);
   return recorder.endRecording().toImage(pixels, pixels);
 }
+
+/// The settled seal for [spec] as an SVG document: the same plate, painted by
+/// the same code, written as vector paths. [size] is the document's width and
+/// height in SVG user units.
+String renderSettledSealSvg(SigilSpec spec, SigilSkinTheme skin, {double size = 512}) {
+  final scene = buildScene(spec, SigilCanvas.referenceSize, -1e6);
+  final canvas = SvgCanvas(Size.square(size));
+  paintPlate(canvas, Size.square(size), skin: skin, scene: scene, now: 0);
+  return canvas.toSvg();
+}
+

@@ -18,6 +18,7 @@ dependencies:
   shared_preferences: ^2.5.6
   in_app_purchase: ^3.3.1
   in_app_purchase_android: ^0.5.5
+  in_app_purchase_storekit: ^0.4.15
   http: ^1.6.0
   url_launcher: ^6.3.3
   web: ^1.1.1
@@ -31,5 +32,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/compendium/compendium.json
+    # Latin, Greek and Hebrew for the vector seal on the printed sheet.
+    - assets/fonts/DejaVuSans.ttf
   shaders:
     - assets/shaders/combustion.frag

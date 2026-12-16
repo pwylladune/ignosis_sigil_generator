@@ -218,7 +218,7 @@ Replace the generic ember spray and diagonal shader sweep with a burn that *know
 - [x] Combustion: reverse-ductus, SDF level-set shader, curl-noise embers. _(a865c25c; also the 2 s silence and "Banish with laughter")_
 - [x] Gnosis breath master curve shared by the dialog and the canvas (resonance / box / 4-7-8). _(b55dd3a0. Not done: the φ-ratio fixation rings of §3.2.1.)_
 - [ ] System-switch morph and typing write-on / lift-off. _Partial: typing is debounced (260 ms), then the pen rewrites; Chladni sand morphs between modes. No cross-system path morph yet._
-- [ ] Real SVG export (static and animated) plus vector PDF.
+- [ ] Real SVG export (static and animated) plus vector PDF. _Static SVG and the vector seal on the print sheet done (2026-12-16, PR #3: `SvgCanvas`). Animated SVG not started._
 - [x] Remove dead code: `SigilPainter`, `RitualBurnDialog`, `SolanaIgnosisBridge` (or fold it into §2.4 B), unused deps. Rename `PenInkWitualBurnDialog`. _(09bc63ec; the bridge and `http` / `flutter_secure_storage` go with the review batch)_
 - [x] Golden and property tests for every engine. _(74cb7b10 plus the per-engine commits)_
 
@@ -509,10 +509,11 @@ Six reviewers took part: esoteric-researcher, research, ellie, code-reviewer, se
   - Draft PRD: vault `Decisions/2026-10-27-ignosis-onboarding-prd.md`.
 - **Open:**
   - The hint "e.g. I STAND WITH STRENGTH." is the owner's choice. The helper line says "stated positively"; Spare and Carroll phrase intent as a wish.
-  - "Monogram (after Spare)" could read "after Spare & Carroll". Striking repeats is attested in Carroll.
+  - ~~"Monogram (after Spare)" could read "after Spare & Carroll".~~ Done 2026-12-16 (PR #3).
   - Watch for "what is this?" questions at info@ignosis.net, and run five first-use sessions.
 
 ### 6.4 Still open (beyond the checkboxes)
 - ~~Bundle ID decision~~ Done: `net.ignosis.studio` (8321ef6a).
 - Skin entitlements are cached client-side in `SharedPreferences`. That is acceptable for cosmetic non-consumables, but it can be edited on a rooted device.
-- Not started: variant nonce (re-roll), hiding the kernel after charging, φ-ratio fixation rings, cross-system path morph, SVG / animated SVG / vector PDF export (`exportSvg` is still a stub), store listing, privacy policy, ToS.
+- Done 2026-12-16 (PR #3): variant re-roll for the hash-seeded systems; static SVG and vector print seal.
+- Not started: hiding the kernel after charging, φ-ratio fixation rings, cross-system path morph, SVG / animated SVG / vector PDF export (`exportSvg` is still a stub), store listing, privacy policy, ToS.

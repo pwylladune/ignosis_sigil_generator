@@ -4,6 +4,7 @@ import '../../engines/kamea_engine.dart';
 import '../../geometry/sigil_geometry.dart';
 import '../../motion/ductus.dart';
 import '../../motion/easing.dart';
+import '../../services/svg/svg_canvas.dart';
 import 'scene.dart';
 
 /// Kamea traversal: the pen travels cell to cell at constant arc speed (a
@@ -165,6 +166,10 @@ class KameaScene extends SigilScene {
   /// Draws [text] in [base], with [accent] blended over it at [glow] opacity.
   static void _drawText(Canvas canvas, String text, Offset center, double size, Color base, Color accent, double glow,
       {double letterSpacing = 0}) {
+    if (canvas is SvgCanvas) {
+      canvas.drawText(text, center, size, Color.lerp(base, accent, glow.clamp(0.0, 1.0))!, letterSpacing: letterSpacing);
+      return;
+    }
     final tp = _painter(text, size, base, letterSpacing);
     final at = center - Offset(tp.width / 2, tp.height / 2);
     tp.paint(canvas, at);

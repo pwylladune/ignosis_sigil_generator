@@ -210,6 +210,14 @@ export class RiteLedger {
     );
   }
 
+  /** Undoes [revokeCredits] when a store reverses its refund. Returns the number restored. */
+  restoreCredits(paymentIntent: string): number {
+    return Number(
+      this.db.prepare(`UPDATE credits SET state = 'paid' WHERE payment_intent = ? AND state = 'revoked'`).run(paymentIntent)
+        .changes
+    );
+  }
+
   /**
    * Writes a consistent copy of the whole ledger to [destination] (which must
    * not exist), safe while burns are being recorded. The copy is what gets

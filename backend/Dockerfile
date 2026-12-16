@@ -12,6 +12,8 @@ ENV PORT=8080
 COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY --from=builder /app/dist ./dist
+# Apple Root CA - G3, for iOS purchase signatures.
+COPY certs/ ./certs/
 COPY docker-entrypoint.sh /usr/local/bin/
 
 # The server runs as the unprivileged user that ships with the official image;
