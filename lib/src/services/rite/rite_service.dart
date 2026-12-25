@@ -377,7 +377,9 @@ class RiteService extends ChangeNotifier {
     await prefs.setStringList(_kSpentTokens, _spentTokens.toList().reversed.take(100).toList());
     final spend = _spend;
     spend == null ? await prefs.remove(_kSpend) : await prefs.setString(_kSpend, jsonEncode(spend.toJson()));
-    await prefs.setString(_kReceipts, jsonEncode([for (final r in _receipts.take(50)) r.toJson()]));
+    // Every receipt is kept: its salt exists nowhere else, and without it the
+    // practitioner cannot show that a burn is theirs.
+    await prefs.setString(_kReceipts, jsonEncode([for (final r in _receipts) r.toJson()]));
   }
 
   /// Reads the web prices of the packages from the backend (Stripe's prices).

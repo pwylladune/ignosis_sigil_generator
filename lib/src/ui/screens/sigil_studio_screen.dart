@@ -426,6 +426,15 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
   /// True while the Gnosis dialog is open.
   bool _charging = false;
 
+  /// The height of the open Gnosis dialog (a first guess until it is laid out).
+  double _chargeHeight = 400;
+
+  /// Keeps the canvas, and the seal drawn on it, as the plate moves between layouts.
+  final _plateKey = GlobalKey();
+
+  /// A wide window has room for the plate and the controls side by side.
+  static bool _isWide(Size screen) => screen.width >= 1000 && screen.height >= 560;
+
   void _showBurnModal() {
     setState(() => _charging = true);
     showDialog(
@@ -436,6 +445,10 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
         theme: _skinTheme,
         onBurnComplete: _triggerLocalBurn,
         breath: _breath,
+        beside: _isWide(MediaQuery.sizeOf(context)),
+        onHeight: (h) {
+          if (mounted && h != _chargeHeight) setState(() => _chargeHeight = h);
+        },
         witness: kEnableRite ? RiteWitnessFold(theme: _skinTheme, service: RiteService.instance) : null,
       )),
     ).whenComplete(() {
@@ -547,8 +560,11 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
     // Room for the first-visit steps and the example plate together.
     final tall = screen.height >= 700;
 
-    // A wide window has room for the plate and the controls side by side.
-    final wide = screen.width >= 1000 && screen.height >= 560;
+    final wide = _isWide(screen);
+
+    // On a narrow window the Gnosis sheet covers the controls. The plate then
+    // has all the room above it, so the whole seal is in view to gaze at.
+    final chargingAbove = _charging && !wide;
 
     // The parts of the studio, placed in one column on a phone and in two
     // panes on a wide window.
@@ -673,6 +689,7 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
     );
 
     final plate = Stack(
+      key: _plateKey,
       children: [
         Positioned.fill(
           child: Center(
@@ -874,167 +891,185 @@ class _SigilStudioScreenState extends State<SigilStudioScreen> {
       ),
       body: SafeArea(
         child: Column(children: [
-          Expanded(
-              child: wide
-                  // Two panes: the plate keeps the height of the window, and
-                  // everything that is read or chosen sits beside it.
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: plate),
-                        SizedBox(
-                          width: 460,
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.only(top: 8, bottom: 16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                intentBlock,
-                                if (_firstVisit)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                                    child: _IntroCard(theme: theme, steps: _steps, onDismiss: _dismissIntro),
-                                  ),
-                                systemLabel,
-                                // Room for every system at once: no sideways scrolling.
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  child: Wrap(
-                                    crossAxisAlignment: WrapCrossAlignment.center,
-                                    runSpacing: 4,
-                                    children: systemChips,
-                                  ),
-                                ),
-                                systemText,
-                                _buildSystemOptions(theme),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : _measure(Column(
-                      children: [
-                        intentBlock,
-
-                        // First visit only: the four steps sit above the plate, so the
-                        // example seal stays in view. A short window has no room for
-                        // both: there the card lies over the plate, as it scrolls.
-                        if (_firstVisit && tall)
-                          Flexible(
-                            flex: 5,
+          if (chargingAbove)
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => Padding(
+                  // With the sheet unfolded on a short phone the plate keeps a
+                  // readable size and the sheet may overlap it.
+                  padding: EdgeInsets.only(
+                    bottom: math.min(
+                      _chargeHeight + PenInkRitualBurnDialog.bottomInset,
+                      math.max(0, box.maxHeight - 160),
+                    ),
+                  ),
+                  child: plate,
+                ),
+              ),
+            )
+          else ...[
+            Expanded(
+                child: wide
+                    // Two panes: the plate keeps the height of the window, and
+                    // everything that is read or chosen sits beside it.
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: plate),
+                          SizedBox(
+                            width: 460,
                             child: SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                              child: _IntroCard(theme: theme, steps: _steps, onDismiss: _dismissIntro),
-                            ),
-                          ),
-
-                        Expanded(flex: 6, child: plate),
-
-                        // II · System: the systems in one scrolling row, grouped by family
-                        // (one row keeps the plate large at phone width).
-                        systemLabel,
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Row(children: systemChips),
-                        ),
-                        systemText,
-                        _buildSystemOptions(theme),
-                        const SizedBox(height: 10),
-                      ],
-                    ))),
-
-          // Bottom bar: the skin and the release. The bar spans the
-          // window; its content keeps the studio's measure.
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color: theme.surface,
-              border: Border(top: BorderSide(color: theme.hairline)),
-            ),
-            // With two panes it spans them: the skin under the plate, the
-            // release under the controls.
-            child: (wide ? (Widget bar) => bar : _measure)(Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // The skin: at most about a third of the bar, with an ellipsis,
-                    // so the release always has room.
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: math.min(screen.width, 720) * 0.36),
-                      child: Semantics(
-                          button: true,
-                          label: 'Skin',
-                          child: InkWell(
-                            onTap: _showSkinModal,
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              decoration: BoxDecoration(
-                                color: theme.background,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: theme.inkTertiary),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                              padding: const EdgeInsets.only(top: 8, bottom: 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  Icon(Icons.palette_outlined, size: 16, color: theme.inkSecondary),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      _skinTheme.shortLabel,
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
-                                      style:
-                                          TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: theme.inkPrimary),
+                                  intentBlock,
+                                  if (_firstVisit)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                                      child: _IntroCard(theme: theme, steps: _steps, onDismiss: _dismissIntro),
+                                    ),
+                                  systemLabel,
+                                  // Room for every system at once: no sideways scrolling.
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    child: Wrap(
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      runSpacing: 4,
+                                      children: systemChips,
                                     ),
                                   ),
+                                  systemText,
+                                  _buildSystemOptions(theme),
                                 ],
                               ),
                             ),
-                          )),
-                    ),
-                    const SizedBox(width: 12),
-                    // The release. Scaled down, never clipped, if the bar is too narrow.
-                    Flexible(
-                        child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: theme.inkPrimary,
-                                    foregroundColor: theme.surface,
-                                    elevation: 0,
-                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                                    minimumSize: const Size(0, 52),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                  ),
-                                  onPressed:
-                                      _state.isIncinerated || _isBurning || _kernel.isEmpty ? null : _showBurnModal,
-                                  icon: Icon(Icons.whatshot, size: 16, color: theme.surface),
-                                  label: const Text(
-                                    'III · Charge the seal',
-                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                                  ),
+                          ),
+                        ],
+                      )
+                    : _measure(Column(
+                        children: [
+                          intentBlock,
+
+                          // First visit only: the four steps sit above the plate, so the
+                          // example seal stays in view. A short window has no room for
+                          // both: there the card lies over the plate, as it scrolls.
+                          if (_firstVisit && tall)
+                            Flexible(
+                              flex: 5,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                                child: _IntroCard(theme: theme, steps: _steps, onDismiss: _dismissIntro),
+                              ),
+                            ),
+
+                          Expanded(flex: 6, child: plate),
+
+                          // II · System: the systems in one scrolling row, grouped by family
+                          // (one row keeps the plate large at phone width).
+                          systemLabel,
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Row(children: systemChips),
+                          ),
+                          systemText,
+                          _buildSystemOptions(theme),
+                          const SizedBox(height: 10),
+                        ],
+                      ))),
+
+            // Bottom bar: the skin and the release. The bar spans the
+            // window; its content keeps the studio's measure.
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: theme.surface,
+                border: Border(top: BorderSide(color: theme.hairline)),
+              ),
+              // With two panes it spans them: the skin under the plate, the
+              // release under the controls.
+              child: (wide ? (Widget bar) => bar : _measure)(Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // The skin: at most about a third of the bar, with an ellipsis,
+                      // so the release always has room.
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: math.min(screen.width, 720) * 0.36),
+                        child: Semantics(
+                            button: true,
+                            label: 'Skin',
+                            child: InkWell(
+                              onTap: _showSkinModal,
+                              borderRadius: BorderRadius.circular(6),
+                              child: Container(
+                                constraints: const BoxConstraints(minHeight: 48),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: theme.background,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: theme.inkTertiary),
                                 ),
-                                if (_kernel.isEmpty && !_state.isIncinerated)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Text('Write your intent first',
-                                        style: TextStyle(color: theme.inkSecondary, fontSize: 12)),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.palette_outlined, size: 16, color: theme.inkSecondary),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        _skinTheme.shortLabel,
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                            fontSize: 12, fontWeight: FontWeight.w500, color: theme.inkPrimary),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )),
+                      ),
+                      const SizedBox(width: 12),
+                      // The release. Scaled down, never clipped, if the bar is too narrow.
+                      Flexible(
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: theme.inkPrimary,
+                                      foregroundColor: theme.surface,
+                                      elevation: 0,
+                                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                      minimumSize: const Size(0, 52),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    ),
+                                    onPressed:
+                                        _state.isIncinerated || _isBurning || _kernel.isEmpty ? null : _showBurnModal,
+                                    icon: Icon(Icons.whatshot, size: 16, color: theme.surface),
+                                    label: const Text(
+                                      'III · Charge the seal',
+                                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                    ),
                                   ),
-                              ],
-                            ))),
-                  ],
-                ))),
-          ),
+                                  if (_kernel.isEmpty && !_state.isIncinerated)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text('Write your intent first',
+                                          style: TextStyle(color: theme.inkSecondary, fontSize: 12)),
+                                    ),
+                                ],
+                              ))),
+                    ],
+                  ))),
+            ),
+          ],
         ]),
       ),
     ));

@@ -5,6 +5,7 @@ import 'package:ignosis_sigil_generator/main.dart';
 import 'package:ignosis_sigil_generator/src/models/revenue_schema.dart';
 import 'package:ignosis_sigil_generator/src/models/sigil_state.dart';
 import 'package:ignosis_sigil_generator/src/services/iap_service.dart';
+import 'package:ignosis_sigil_generator/src/ui/canvas/sigil_canvas.dart';
 import 'package:ignosis_sigil_generator/src/ui/theme/sigil_skins.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -81,6 +82,10 @@ void main() {
 
   testWidgets('the main page states what the selected system does and its ritual', (tester) async {
     SharedPreferences.setMockInitialValues({'ignosis_intro_seen': true});
+    // Two panes: on a narrow window the Gnosis sheet takes the controls' place.
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const IgnosisApp());
     await tester.enterText(find.byType(TextField), 'I COMMAND RADIANT CLARITY');
     await tester.pump();
@@ -111,6 +116,34 @@ void main() {
     expect(find.text('Box'), findsOneWidget);
     expect(find.text('Release the seal'), findsOneWidget);
   });
+
+  // The test font is wider than Roboto, so the sheet is taller here than on a phone.
+  for (final size in const [Size(375, 812), Size(390, 844), Size(820, 1180), Size(1440, 900)]) {
+    testWidgets('the Gnosis sheet leaves the whole seal in view at ${size.width.toInt()} wide', (tester) async {
+      SharedPreferences.setMockInitialValues({'ignosis_intro_seen': true});
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const IgnosisApp());
+      await tester.enterText(find.byType(TextField), 'I AM CALM AND FOCUSED');
+      await tester.pump();
+      final drawn = tester.state(find.byType(SigilCanvas));
+      await tester.tap(find.text('III · Charge the seal'));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+      final plate = tester.getRect(find.byType(SigilCanvas));
+      final sheet = tester.getRect(find.descendant(of: find.byType(Dialog), matching: find.byType(Material)).first);
+      expect(sheet.overlaps(plate), isFalse, reason: 'sheet $sheet, plate $plate');
+      expect(plate.shortestSide, greaterThan(100));
+      // The seal is moved, not written again.
+      expect(tester.state(find.byType(SigilCanvas)), same(drawn));
+      await tester.tap(find.text('Release the seal'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.state(find.byType(SigilCanvas)), same(drawn));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('the intent field has a name, and the step labels are headings', (tester) async {
     SharedPreferences.setMockInitialValues({'ignosis_intro_seen': true});

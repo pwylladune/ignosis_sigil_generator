@@ -28,6 +28,12 @@ void main() {
     expect(terms, contains('not an investment'));
   });
 
+  test('the privacy page names the host in use', () {
+    final privacy = File('web/privacy.html').readAsStringSync();
+    expect(privacy, contains('Cloudflare'));
+    expect(privacy, isNot(contains('Netlify')));
+  });
+
   testWidgets('the menu opens the terms, privacy and refund pages', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const IgnosisApp());

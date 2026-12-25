@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import '../../motion/breath.dart';
@@ -37,6 +38,17 @@ class PenInkRitualBurnDialog extends StatefulWidget {
   /// after the release, so it never reads as a step of the rite.
   final Widget? witness;
 
+  /// Sits in the controls' pane at the right of a wide window, instead of
+  /// at the bottom centre, so the plate beside it stays uncovered.
+  final bool beside;
+
+  /// Called with the sheet's height whenever it changes, so the studio can
+  /// keep the plate above it.
+  final ValueChanged<double>? onHeight;
+
+  /// The gap under the sheet.
+  static const bottomInset = 24.0;
+
   const PenInkRitualBurnDialog({
     super.key,
     required this.theme,
@@ -44,6 +56,8 @@ class PenInkRitualBurnDialog extends StatefulWidget {
     this.breath,
     this.targetCycles = 7,
     this.witness,
+    this.beside = false,
+    this.onHeight,
   });
 
   @override
@@ -119,207 +133,212 @@ class _PenInkRitualBurnDialogState extends State<PenInkRitualBurnDialog> with Si
     final theme = widget.theme;
     final reduceMotion = reduceMotionOf(context);
 
-    // A compact sheet low on the screen: the plate above stays the single
-    // point of focus, and its outer ring carries the breath.
+    // A compact sheet low on the screen, or beside the plate on a wide window:
+    // the plate stays whole, the single point of focus, and its outer ring
+    // carries the breath.
     return Dialog(
-      alignment: Alignment.bottomCenter,
+      alignment: widget.beside ? Alignment.bottomRight : Alignment.bottomCenter,
       backgroundColor: theme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: theme.hairline),
       ),
-      insetPadding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      insetPadding: const EdgeInsets.fromLTRB(16, 16, 16, PenInkRitualBurnDialog.bottomInset),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 8, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
+          // Beside the plate it keeps inside the 460 pt pane.
+          constraints: BoxConstraints(maxWidth: widget.beside ? 428 : 460),
+          child: _HeightReporter(
+            onHeight: widget.onHeight,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'III · Charge',
-                      style: TextStyle(color: theme.inkPrimary, fontWeight: FontWeight.w600, fontSize: 14),
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: Icon(Icons.close, size: 20, color: theme.inkTertiary),
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12, bottom: 12),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Rest your eyes on the seal and breathe with its ring. ${_cycleWord(widget.targetCycles)} breaths, '
-                    '${riteLengthLabel(_pattern, widget.targetCycles)}. Then release.',
-                    style: TextStyle(color: theme.inkPrimary, fontSize: 14, height: 1.4),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Row(
-                  children: [
-                    // Breath ring: radius and ink follow b(t); repaints alone.
-                    SizedBox(
-                      width: 72,
-                      height: 72,
-                      child: CustomPaint(
-                        painter: _BreathRingPainter(
-                          theme: theme,
-                          time: _time,
-                          pattern: _pattern,
-                          patternStart: _patternStart,
-                          reduceMotion: reduceMotion,
+                  Row(
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'III · Charge',
+                          style: TextStyle(color: theme.inkPrimary, fontWeight: FontWeight.w600, fontSize: 14),
                         ),
                       ),
+                      const Spacer(),
+                      IconButton(
+                        icon: Icon(Icons.close, size: 20, color: theme.inkTertiary),
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12, bottom: 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Rest your eyes on the seal and breathe with its ring. ${_cycleWord(widget.targetCycles)} breaths, '
+                        '${riteLengthLabel(_pattern, widget.targetCycles)}. Then release.',
+                        style: TextStyle(color: theme.inkPrimary, fontSize: 14, height: 1.4),
+                      ),
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ValueListenableBuilder<BreathPhase>(
-                            valueListenable: _phase,
-                            builder: (context, phase, _) => Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                _phaseLabel(phase),
-                                style: TextStyle(
-                                    color: theme.inkPrimary,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 2.0,
-                                    fontSize: 20),
-                              ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Row(
+                      children: [
+                        // Breath ring: radius and ink follow b(t); repaints alone.
+                        SizedBox(
+                          width: 72,
+                          height: 72,
+                          child: CustomPaint(
+                            painter: _BreathRingPainter(
+                              theme: theme,
+                              time: _time,
+                              pattern: _pattern,
+                              patternStart: _patternStart,
+                              reduceMotion: reduceMotion,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          ValueListenableBuilder<int>(
-                            valueListenable: _cycle,
-                            builder: (context, cycle, _) => Text(
-                              'Breath ${math.min(cycle + 1, widget.targetCycles)} of ${widget.targetCycles}',
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ValueListenableBuilder<BreathPhase>(
+                                valueListenable: _phase,
+                                builder: (context, phase, _) => Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _phaseLabel(phase),
+                                    style: TextStyle(
+                                        color: theme.inkPrimary,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 2.0,
+                                        fontSize: 20),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              ValueListenableBuilder<int>(
+                                valueListenable: _cycle,
+                                builder: (context, cycle, _) => Text(
+                                  'Breath ${math.min(cycle + 1, widget.targetCycles)} of ${widget.targetCycles}',
+                                  style: TextStyle(color: theme.inkSecondary, fontSize: 12),
+                                ),
+                              ),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: theme.inkSecondary,
+                                  minimumSize: const Size(44, 44),
+                                  padding: EdgeInsets.zero,
+                                ),
+                                onPressed: () => setState(() => _showPatterns = !_showPatterns),
+                                iconAlignment: IconAlignment.end,
+                                icon: Icon(_showPatterns ? Icons.expand_less : Icons.expand_more, size: 18),
+                                label:
+                                    Text('Change the breath · ${_pattern.label}', style: const TextStyle(fontSize: 12)),
+                              ),
+                              if (_showPatterns)
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: BreathPattern.values.map((p) {
+                                    final selected = p == _pattern;
+                                    return ChoiceChip(
+                                      label: Text(p.label),
+                                      tooltip: p.description,
+                                      selected: selected,
+                                      showCheckmark: false,
+                                      selectedColor: theme.background,
+                                      backgroundColor: theme.surface,
+                                      side: BorderSide(color: selected ? theme.inkPrimary : theme.hairlineStrong),
+                                      labelStyle: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+                                        color: selected ? theme.inkPrimary : theme.inkTertiary,
+                                      ),
+                                      onSelected: (_) => _selectPattern(p),
+                                    );
+                                  }).toList(),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Text(
+                      'Breathe comfortably; stop if you feel dizzy or short of breath. A focus exercise, not medical advice.',
+                      style: TextStyle(color: theme.inkSecondary, fontSize: 12, height: 1.4),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Release: always available, emphasised once the breaths are done.
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _cycle,
+                      builder: (context, cycle, _) {
+                        final peaked = cycle >= widget.targetCycles;
+                        // No numeral: the release ends step III; step IV is to forget.
+                        const label = Text(
+                          'Release the seal',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                        );
+                        return SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: peaked
+                              ? ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: theme.inkPrimary,
+                                    foregroundColor: theme.surface,
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                  onPressed: _release,
+                                  child: label,
+                                )
+                              : OutlinedButton(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: theme.inkPrimary,
+                                    side: BorderSide(color: theme.inkTertiary),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                  onPressed: _release,
+                                  child: label,
+                                ),
+                        );
+                      },
+                    ),
+                  ),
+                  ValueListenableBuilder<int>(
+                    valueListenable: _cycle,
+                    builder: (context, cycle, _) => cycle >= widget.targetCycles
+                        ? const SizedBox(height: 4)
+                        : Padding(
+                            padding: const EdgeInsets.only(top: 6, right: 12),
+                            child: Text(
+                              'You can release whenever you are ready.',
                               style: TextStyle(color: theme.inkSecondary, fontSize: 12),
                             ),
                           ),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                              foregroundColor: theme.inkSecondary,
-                              minimumSize: const Size(44, 44),
-                              padding: EdgeInsets.zero,
-                            ),
-                            onPressed: () => setState(() => _showPatterns = !_showPatterns),
-                            iconAlignment: IconAlignment.end,
-                            icon: Icon(_showPatterns ? Icons.expand_less : Icons.expand_more, size: 18),
-                            label: Text('Change the breath · ${_pattern.label}', style: const TextStyle(fontSize: 12)),
-                          ),
-                          if (_showPatterns)
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: BreathPattern.values.map((p) {
-                                final selected = p == _pattern;
-                                return ChoiceChip(
-                                  label: Text(p.label),
-                                  tooltip: p.description,
-                                  selected: selected,
-                                  showCheckmark: false,
-                                  selectedColor: theme.background,
-                                  backgroundColor: theme.surface,
-                                  side: BorderSide(color: selected ? theme.inkPrimary : theme.hairlineStrong),
-                                  labelStyle: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                                    color: selected ? theme.inkPrimary : theme.inkTertiary,
-                                  ),
-                                  onSelected: (_) => _selectPattern(p),
-                                );
-                              }).toList(),
-                            ),
-                        ],
-                      ),
+                  ),
+                  if (widget.witness != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8, right: 12),
+                      child: Divider(height: 1, color: theme.hairline),
                     ),
+                    Padding(padding: const EdgeInsets.only(right: 12), child: widget.witness),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Text(
-                  'Breathe comfortably; stop if you feel dizzy or short of breath. A focus exercise, not medical advice.',
-                  style: TextStyle(color: theme.inkSecondary, fontSize: 12, height: 1.4),
-                ),
-              ),
-              const SizedBox(height: 12),
-              // Release: always available, emphasised once the breaths are done.
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _cycle,
-                  builder: (context, cycle, _) {
-                    final peaked = cycle >= widget.targetCycles;
-                    // No numeral: the release ends step III; step IV is to forget.
-                    const label = Text(
-                      'Release the seal',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-                    );
-                    return SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: peaked
-                          ? ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: theme.inkPrimary,
-                                foregroundColor: theme.surface,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
-                              onPressed: _release,
-                              child: label,
-                            )
-                          : OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: theme.inkPrimary,
-                                side: BorderSide(color: theme.inkTertiary),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
-                              onPressed: _release,
-                              child: label,
-                            ),
-                    );
-                  },
-                ),
-              ),
-              ValueListenableBuilder<int>(
-                valueListenable: _cycle,
-                builder: (context, cycle, _) => cycle >= widget.targetCycles
-                    ? const SizedBox(height: 4)
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 6, right: 12),
-                        child: Text(
-                          'You can release whenever you are ready.',
-                          style: TextStyle(color: theme.inkSecondary, fontSize: 12),
-                        ),
-                      ),
-              ),
-              if (widget.witness != null) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 8, right: 12),
-                  child: Divider(height: 1, color: theme.hairline),
-                ),
-                Padding(padding: const EdgeInsets.only(right: 12), child: widget.witness),
-              ],
-            ],
-          ),
-        ),
-      ),
+            ),
+          )),
     );
   }
 
@@ -329,6 +348,36 @@ class _PenInkRitualBurnDialogState extends State<PenInkRitualBurnDialog> with Si
     // Close first so the burn is watched on the plate itself.
     Navigator.of(context).pop();
     widget.onBurnComplete();
+  }
+}
+
+/// Reports its child's height after each layout that changes it.
+class _HeightReporter extends SingleChildRenderObjectWidget {
+  const _HeightReporter({required this.onHeight, super.child});
+
+  final ValueChanged<double>? onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHeightReporter(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderHeightReporter renderObject) => renderObject.onHeight = onHeight;
+}
+
+class _RenderHeightReporter extends RenderProxyBox {
+  _RenderHeightReporter(this.onHeight);
+
+  ValueChanged<double>? onHeight;
+  double? _last;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (height == _last) return;
+    _last = height;
+    // After the frame: the listener rebuilds the studio, which is laid out already.
+    WidgetsBinding.instance.addPostFrameCallback((_) => onHeight?.call(height));
   }
 }
 
