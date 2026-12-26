@@ -1,0 +1,15 @@
+{
+  // Cloudflare Workers static assets: serves build/web at ignosis.net.
+  // Build with tool/build_web.sh, then deploy with `wrangler deploy`.
+  // If your sign-in has more than one account, set CLOUDFLARE_ACCOUNT_ID.
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "ignosis-studio",
+  "compatibility_date": "2026-12-19",
+  "workers_dev": true,
+  "preview_urls": true,
+  "routes": [
+    { "pattern": "ignosis.net", "custom_domain": true },
+    { "pattern": "www.ignosis.net", "custom_domain": true }
+  ],
+  "assets": { "directory": "./build/web" }
+}

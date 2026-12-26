@@ -1,4 +1,6 @@
-# Netlify hosting for the Flutter web build (project: ignosis-studio).
+# Former Netlify hosting for the Flutter web build (project: ignosis-studio).
+# ignosis.net is served by Cloudflare now (wrangler.jsonc, web/_headers); this
+# file is kept only as the rollback path.
 #
 # Netlify's build image has no Flutter, so the site is built locally or in CI
 # (`flutter build web --release`) and the static output is deployed with

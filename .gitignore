@@ -64,3 +64,6 @@ test/goldens/failures/
 
 # Netlify CLI link state (never commit)
 .netlify
+
+# Wrangler local state (never commit)
+.wrangler/
