@@ -1,0 +1,12 @@
+# Cloudflare Workers Static Assets response headers (the Netlify rules live in netlify.toml, kept as the rollback path).
+# Flutter web file names are not content-hashed (main.dart.js, flutter.js), so everything must revalidate. Cloudflare's
+# default for assets is already "public, max-age=0, must-revalidate", so /* sets no Cache-Control: Cloudflare joins the
+# values of every matching rule, and the canvaskit rule below would otherwise be merged with it instead of replacing it.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+# Large, versioned-by-release assets that rarely change between deploys can be cached briefly at the edge while still revalidating.
+/canvaskit/*
+  Cache-Control: public, max-age=3600, must-revalidate
