@@ -147,6 +147,34 @@ void main() {
     reloaded.dispose();
   });
 
+  test('every receipt is kept across reloads, past the largest package', () async {
+    const count = 120;
+    SharedPreferences.setMockInitialValues({
+      'ignosis_rite_receipts': jsonEncode([
+        for (var i = 0; i < count; i++)
+          {
+            'signature': 'sig$i',
+            'commitment': 'c$i',
+            'salt': 's$i',
+            'joules': 1618,
+            'explorerUrl': 'https://explorer.solana.com/tx/sig$i',
+            'at': '2026-12-25T00:00:00.000',
+          }
+      ]),
+    });
+    final b = FakeBackend();
+    final s = await withCredit(b);
+    await s.load();
+    b.on('POST /consecrate', [burnt()]);
+    await s.releaseWith(intent);
+    s.dispose();
+    final reloaded = serviceFor(FakeBackend());
+    await reloaded.load();
+    expect(reloaded.receipts, hasLength(count + 1));
+    expect(reloaded.receipts.last.saltHex, 's${count - 1}');
+    reloaded.dispose();
+  });
+
   test('each release spends one rite; the backend count is kept', () async {
     final b = FakeBackend();
     final s = await withCredit(b);
